@@ -1,0 +1,20 @@
+/* Preset picker (agent B). */
+.pp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pp-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  min-height: 62px; transition: border-color .12s, background .12s;
+}
+.pp-card:hover { background: var(--panel-2); }
+.pp-card.is-active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 3px 0 0 var(--accent); }
+.pp-card-name { font-weight: 600; font-size: 13px; }
+.pp-card-desc {
+  font-size: 11px; color: var(--text-dim); line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.pp-note { font-size: 11px; color: var(--text-dim); margin: 6px 0 0; }
+
+.pp-at { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pp-at-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.pp-at-head h3 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); }
+.pp-target { font-size: 12px; margin-bottom: 8px; color: var(--text); }

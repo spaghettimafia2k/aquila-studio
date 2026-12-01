@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Aquila Studio</title>
+  <rect width="512" height="512" rx="96" fill="#14161c"/>
+  <path fill="#ff8a3d" fill-rule="evenodd" d="M256 92 440 404H72Z M256 262 326 404H186Z"/>
+  <path fill="#ffb36b" d="M256 92 72 404H186L256 262Z"/>
+</svg>

@@ -1,0 +1,49 @@
+.projects {
+  margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; position: relative;
+}
+.pj-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-dim); flex: none; }
+.pj-dot.pj-saved { background: var(--ok); }
+.pj-dot.pj-saving { background: var(--accent); animation: pj-pulse 0.8s ease-in-out infinite alternate; }
+.pj-dot.pj-error { background: var(--rec); }
+@keyframes pj-pulse { from { opacity: 0.35; } to { opacity: 1; } }
+
+.projects .pj-name {
+  width: 180px; background: transparent; border-color: transparent; font-weight: 600;
+  text-overflow: ellipsis;
+}
+.projects .pj-name:hover { border-color: var(--line); }
+.projects .pj-name:focus { outline: none; border-color: var(--accent); background: var(--bg); }
+
+.pj-anchor { position: relative; }
+.pj-pop {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 50;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); padding: 4px;
+}
+.pj-list { width: 300px; max-height: 60vh; overflow: auto; }
+.pj-empty { padding: 10px; color: var(--text-dim); }
+.pj-row { display: flex; align-items: stretch; gap: 2px; border-radius: 6px; }
+.pj-row.current { background: var(--panel-2); }
+.pj-row button { border-color: transparent; background: transparent; }
+.pj-row button:hover { border-color: var(--line); background: var(--panel-2); }
+.pj-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+.pj-row-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-row-date { font-size: 11px; color: var(--text-dim); }
+.pj-del { color: var(--text-dim); padding: 6px 8px; }
+.pj-row .pj-del:hover { color: var(--rec); border-color: var(--rec); }
+
+.pj-menu { display: flex; flex-direction: column; min-width: 230px; }
+.pj-menu button { text-align: left; border-color: transparent; background: transparent; white-space: nowrap; }
+.pj-menu button:hover:not(:disabled) { background: var(--panel-2); border-color: var(--line); }
+
+.pj-error {
+  flex-basis: 100%; display: flex; align-items: center; gap: 6px; justify-content: flex-end;
+  color: var(--rec); font-size: 12px; max-width: 520px; margin-left: auto;
+}
+.pj-x { padding: 0 6px; border-color: transparent; background: transparent; color: var(--text-dim); }
+
+@media (max-width: 800px) {
+  .projects { margin-left: 0; width: 100%; }
+  .projects .pj-name { flex: 1; min-width: 100px; }
+  .pj-list { width: min(300px, calc(100vw - 32px)); }
+}

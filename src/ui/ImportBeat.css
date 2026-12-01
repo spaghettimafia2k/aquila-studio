@@ -1,0 +1,12 @@
+.import-beat {
+  display: flex; align-items: center; gap: 12px;
+  margin: 8px 10px; padding: 8px 12px;
+  border: 1px dashed var(--line); border-radius: var(--radius);
+  background: var(--bg-2); flex-shrink: 0;
+}
+.import-beat.over { border-color: var(--accent); background: var(--panel); }
+.import-beat-info { display: flex; flex-direction: column; min-width: 0; }
+.import-beat-info small { color: var(--text-dim); font-size: 11px; }
+.import-beat-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--accent); }
+.import-beat-hint { color: var(--text-dim); }
+.import-beat-error { color: var(--rec); }

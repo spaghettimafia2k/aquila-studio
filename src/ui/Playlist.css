@@ -1,0 +1,88 @@
+.playlist {
+  --pl-bar: rgba(255, 255, 255, 0.10);
+  --pl-beat: rgba(255, 255, 255, 0.035);
+  display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0;
+  user-select: none;
+}
+.pl-toolbar {
+  display: flex; align-items: center; gap: 10px; padding: 6px 10px;
+  border-bottom: 1px solid var(--line); background: var(--bg-2); flex-shrink: 0;
+}
+.pl-zoom { display: inline-flex; gap: 2px; }
+.pl-zoom button { width: 28px; padding: 4px 0; }
+.pl-tip { color: var(--text-dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+.pl-scroll { flex: 1; overflow: auto; position: relative; background: var(--bg); min-height: 0; }
+.pl-content { position: relative; min-height: 100%; }
+
+.pl-ruler-row { display: flex; position: sticky; top: 0; z-index: 4; }
+.pl-corner {
+  position: sticky; left: 0; z-index: 5; flex-shrink: 0;
+  background: var(--bg-2); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+.pl-ruler {
+  position: relative; flex-shrink: 0; cursor: text; touch-action: none;
+  background-color: var(--panel); border-bottom: 1px solid var(--line);
+}
+.pl-bar-label {
+  position: absolute; top: 2px; padding-left: 4px; font: 11px var(--mono); color: var(--text-dim);
+  pointer-events: none;
+}
+.pl-loop {
+  position: absolute; bottom: 0; height: 12px; cursor: grab;
+  background: rgba(154, 161, 178, 0.25); border: 1px solid rgba(154, 161, 178, 0.5); border-radius: 3px;
+}
+.pl-loop.on { background: rgba(79, 195, 247, 0.3); border-color: var(--accent-2); }
+.pl-loop-edge { position: absolute; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
+.pl-loop-edge.left { left: -3px; }
+.pl-loop-edge.right { right: -3px; }
+
+.pl-row { display: flex; border-bottom: 1px solid var(--line); }
+.pl-th-wrap { position: sticky; left: 0; z-index: 3; flex-shrink: 0; }
+.pl-th {
+  height: 100%; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between;
+  background: var(--panel); border-right: 1px solid var(--line); border-left: 4px solid;
+}
+.pl-th.selected { background: var(--panel-2); }
+.pl-th-top { display: flex; gap: 6px; align-items: center; }
+.pl-th-name[type='text'] {
+  flex: 1; min-width: 0; padding: 3px 6px; font-size: 13px; font-weight: 600;
+  background: transparent; border-color: transparent;
+}
+.pl-th-name[type='text']:hover, .pl-th-name[type='text']:focus { border-color: var(--line); background: var(--bg-2); }
+.pl-th-color { width: 22px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pl-th-btns { display: flex; gap: 4px; align-items: center; }
+.pl-tb { width: 26px; height: 22px; padding: 0; font-size: 11px; font-weight: 700; }
+.pl-tb.mute.on { background: #ffd54f; color: #1a1207; border-color: #ffd54f; }
+.pl-tb.solo.on { background: var(--ok); color: #0c1a12; border-color: var(--ok); }
+.pl-tb.arm { color: var(--rec); }
+.pl-tb.arm.on { background: var(--rec); color: #fff; border-color: var(--rec); }
+.pl-tb.del { margin-left: auto; color: var(--text-dim); }
+.pl-th-kind { font-size: 10px; text-transform: uppercase; color: var(--text-dim); letter-spacing: .06em; }
+
+.pl-lane { position: relative; flex-shrink: 0; background-color: var(--bg); }
+.pl-lane.armed { background-color: rgba(255, 77, 94, 0.04); }
+.pl-lane-loop { position: absolute; top: 0; bottom: 0; background: rgba(79, 195, 247, 0.05); pointer-events: none; }
+
+.pl-clip {
+  position: absolute; top: 4px; bottom: 4px; overflow: hidden; cursor: grab; touch-action: none;
+  background: color-mix(in srgb, var(--clip-color) 35%, #14161c);
+  border: 1px solid color-mix(in srgb, var(--clip-color) 70%, #000);
+  border-radius: 5px;
+}
+.pl-clip:active { cursor: grabbing; }
+.pl-clip.selected { border-color: #fff; box-shadow: 0 0 0 1px #fff; }
+.pl-clip-name {
+  height: 16px; padding: 0 6px; font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; background: color-mix(in srgb, var(--clip-color) 75%, #000); color: #fff;
+}
+.pl-clip-wave { display: block; width: 100%; height: calc(100% - 16px); pointer-events: none; }
+.pl-clip-edge { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; z-index: 1; }
+.pl-clip-edge.left { left: 0; }
+.pl-clip-edge.right { right: 0; }
+.pl-clip-edge:hover { background: rgba(255, 255, 255, 0.15); }
+
+.pl-playhead {
+  position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; z-index: 2;
+  background: var(--accent); pointer-events: none; will-change: transform;
+}

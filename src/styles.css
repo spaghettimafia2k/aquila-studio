@@ -1,0 +1,58 @@
+/* Global theme + layout (owned by lead). Components add their own CSS file next to them. */
+:root {
+  --bg: #121318;
+  --bg-2: #181a21;
+  --panel: #1e2129;
+  --panel-2: #262a34;
+  --line: #313644;
+  --text: #e7e9ee;
+  --text-dim: #9aa1b2;
+  --accent: #ff8a3d;
+  --accent-2: #4fc3f7;
+  --rec: #ff4d5e;
+  --ok: #66d19e;
+  --radius: 8px;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.4 var(--font); }
+button, input, select { font: inherit; color: inherit; }
+button {
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 10px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); color: #1a1207; border-color: var(--accent); font-weight: 600; }
+input[type='text'], input[type='number'], select {
+  background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px;
+}
+input[type='range'] { accent-color: var(--accent); }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); margin: 0 0 8px; }
+
+.app {
+  display: grid; height: 100%;
+  grid-template-columns: 300px 1fr;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: 'header header' 'side main' 'mixer mixer';
+}
+.app-header {
+  grid-area: header; display: flex; align-items: center; gap: 16px;
+  padding: 8px 14px; background: var(--bg-2); border-bottom: 1px solid var(--line); flex-wrap: wrap;
+}
+.brand { font-weight: 700; font-size: 18px; white-space: nowrap; }
+.brand-mark { color: var(--accent); }
+.brand-sub { color: var(--text-dim); font-weight: 400; }
+.app-side { grid-area: side; overflow: auto; border-right: 1px solid var(--line); background: var(--bg-2); }
+.side-section { padding: 12px; border-bottom: 1px solid var(--line); }
+.app-main { grid-area: main; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.app-mixer { grid-area: mixer; border-top: 1px solid var(--line); background: var(--bg-2); max-height: 42vh; overflow: auto; }
+.panel-stub { padding: 8px; color: var(--text-dim); border: 1px dashed var(--line); border-radius: var(--radius); }
+
+@media (max-width: 800px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; grid-template-areas: 'header' 'side' 'main' 'mixer'; }
+  .app-side { max-height: 35vh; border-right: 0; border-bottom: 1px solid var(--line); }
+}
