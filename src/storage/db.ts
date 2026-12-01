@@ -2,9 +2,10 @@
 //   projects: Project JSON (key: id)
 //   audio:    StoredAudio (key: audioId) — original file blob when available, else raw PCM
 //   meta:     small key/value (lastProjectId)
+//   presets:  user favorite mix presets (UserPreset JSON, key: id) — added in DB v2
 // Audio is garbage-collected by scanning which audioIds are still referenced by any saved project.
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { Project } from '../types';
+import type { Project, UserPreset } from '../types';
 import { clearBuffers, getEntry, registerBuffer } from '../audio/buffers';
 import { engine } from '../audio/engine';
 import { uid } from '../defaults';
@@ -20,10 +21,11 @@ interface AquilaDB extends DBSchema {
   projects: { key: string; value: Project; indexes: { updatedAt: number } };
   audio: { key: string; value: StoredAudio };
   meta: { key: string; value: string };
+  presets: { key: string; value: UserPreset };
 }
 
 const DB_NAME = 'aquila-studio';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 let dbPromise: Promise<IDBPDatabase<AquilaDB>> | null = null;
 
 function db(): Promise<IDBPDatabase<AquilaDB>> {
@@ -36,6 +38,13 @@ function db(): Promise<IDBPDatabase<AquilaDB>> {
         }
         if (!d.objectStoreNames.contains('audio')) d.createObjectStore('audio', { keyPath: 'id' });
         if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
+        if (!d.objectStoreNames.contains('presets')) d.createObjectStore('presets', { keyPath: 'id' });
+      },
+      // Another tab wants a newer version: close ours so its upgrade is not blocked; we reopen on next use.
+      blocking() {
+        const p = dbPromise;
+        dbPromise = null;
+        void p?.then((d) => d.close()).catch(() => undefined);
       },
     }).catch((e: unknown) => {
       dbPromise = null;
@@ -278,4 +287,32 @@ export async function importBackup(file: Blob): Promise<string> {
     throw wrapStorageError(e, 'Importing backup');
   }
   return project.id;
+}
+
+// ---------- user presets (favorites) ----------
+// Records are normalized again by the caller (storage is untrusted: shared origin, older versions).
+
+export async function listUserPresetRecords(): Promise<unknown[]> {
+  try {
+    return await (await db()).getAll('presets');
+  } catch (e) {
+    throw wrapStorageError(e, 'Loading presets');
+  }
+}
+
+export async function putUserPresets(presets: UserPreset[]): Promise<void> {
+  try {
+    const tx = (await db()).transaction('presets', 'readwrite');
+    await Promise.all([...presets.map((p) => tx.store.put(p)), tx.done]);
+  } catch (e) {
+    throw wrapStorageError(e, 'Saving preset');
+  }
+}
+
+export async function deleteUserPreset(id: string): Promise<void> {
+  try {
+    await (await db()).delete('presets', id);
+  } catch (e) {
+    throw wrapStorageError(e, 'Deleting preset');
+  }
 }

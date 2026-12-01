@@ -3,6 +3,7 @@
 import type { Project, ScaleName } from '../types';
 import { NOTE_NAMES } from '../types';
 import { MIX_PRESETS, applyMixPreset } from '../audio/mixPresets';
+import { applyUserPreset, saveCurrentAsPreset, usePresets } from '../audio/userPresets';
 import { AUTOTUNE_PRESETS, applyAutotunePreset } from '../audio/autotune/presets';
 import { youTubeSearchUrl } from '../ui/youtube';
 import { studio } from '../state/store';
@@ -16,8 +17,21 @@ export interface Row {
   chevron?: boolean;
   checked?: boolean;
   disabled?: boolean;
+  /** Visually emphasised (e.g. the "next step" guide row). */
+  highlight?: boolean;
   open?: ScreenRef;
   action?: () => void | Promise<void>;
+}
+
+/** The single most useful next step for this project, shown at the top of the main menu. */
+function nextStep(p: Project): Row {
+  const beat = p.tracks.find((t) => t.kind === 'beat');
+  const hasBeat = !!beat && p.clips.some((c) => c.trackId === beat.id);
+  const hasTakes = p.clips.some((c) => c.trackId !== beat?.id);
+  if (!hasBeat) return { label: '① Load a beat', detail: 'start', highlight: true, chevron: true, open: { id: 'beats' } };
+  if (!hasTakes) return { label: '② Record vocals', detail: 'next', highlight: true, chevron: true, open: { id: 'record' } };
+  if (!p.mixPresetId) return { label: '③ Pick a sound', detail: 'next', highlight: true, chevron: true, open: { id: 'mixPresets' } };
+  return { label: '④ Export song', detail: 'next', highlight: true, chevron: true, open: { id: 'mix' } };
 }
 
 export type Screen =
@@ -54,6 +68,7 @@ export interface PodEnv {
   setMonitor: (on: boolean) => void;
   setClicker: (on: boolean) => void;
   goStudio: () => void;
+  showTip: () => void;
 }
 
 const GENRES = ['Trap', 'Boom Bap', 'Drill', 'R&B', 'Afrobeat', 'Lo-fi', 'Pop', 'Reggaeton', 'Melodic', 'Jersey Club'];
@@ -95,6 +110,7 @@ export function resolveScreen(ref: ScreenRef, env: PodEnv): Screen {
         kind: 'list',
         title: 'Aquila',
         rows: [
+          nextStep(p),
           { label: 'Now Playing', chevron: true, open: { id: 'now' } },
           { label: 'Record', chevron: true, open: { id: 'record' } },
           { label: 'Beats', chevron: true, open: { id: 'beats' } },
@@ -103,7 +119,26 @@ export function resolveScreen(ref: ScreenRef, env: PodEnv): Screen {
           { label: 'Mix & Export', chevron: true, open: { id: 'mix' } },
           { label: 'Projects', chevron: true, open: { id: 'projects' } },
           { label: 'Settings', chevron: true, open: { id: 'settings' } },
+          { label: 'How to Use', chevron: true, open: { id: 'help' } },
           { label: 'Studio Mode', detail: '⇄', action: env.goStudio },
+        ],
+      };
+
+    case 'help':
+      return {
+        kind: 'list',
+        title: 'How to Use',
+        rows: [
+          { label: 'Turn wheel = move / change', disabled: true },
+          { label: 'Or tap a row on the screen', disabled: true },
+          { label: 'Center button = OK', disabled: true },
+          { label: 'MENU or ‹ = go back', disabled: true },
+          { label: '▶❙❙ = play / pause', disabled: true },
+          { label: '❙◀◀ ▶▶❙ = bar back / fwd', disabled: true },
+          { label: 'On a number: ◀◀ ▶▶ = − / +', disabled: true },
+          { label: 'Keys: ↑ ↓ Enter Esc Space R', disabled: true },
+          { label: 'Use headphones to record', disabled: true },
+          { label: 'Show welcome tip again', action: () => env.showTip() },
         ],
       };
 
@@ -206,6 +241,7 @@ export function resolveScreen(ref: ScreenRef, env: PodEnv): Screen {
         title: 'Vocal FX',
         rows: [
           { label: 'Mix Preset', detail: mp?.name ?? 'None', chevron: true, open: { id: 'mixPresets' } },
+          { label: 'My Presets', detail: String(usePresets.getState().presets.length), chevron: true, open: { id: 'myPresets' } },
           { label: 'Auto-Tune', detail: v?.fx.autotune.enabled ? (at?.name ?? 'Custom') : 'Off', chevron: true, open: { id: 'autotune' } },
           { label: 'Key', detail: NOTE_NAMES[p.key], chevron: true, open: { id: 'keys' } },
           { label: 'Scale', detail: SCALES.find((x) => x.id === p.scale)?.name, chevron: true, open: { id: 'scales' } },
@@ -228,6 +264,35 @@ export function resolveScreen(ref: ScreenRef, env: PodEnv): Screen {
           },
         })),
       };
+    case 'myPresets': {
+      const { presets, activeId } = usePresets.getState();
+      return {
+        kind: 'list',
+        title: 'My Presets',
+        rows: [
+          {
+            label: 'Save Current Mix',
+            disabled: p.tracks.length === 0,
+            action: async () => {
+              try {
+                const saved = await saveCurrentAsPreset(`Mix ${new Date().toLocaleDateString()}`);
+                env.toast(`Saved "${saved.name}"`);
+              } catch (e) {
+                env.toast(e instanceof Error ? e.message : 'Could not save preset');
+              }
+            },
+          },
+          ...presets.map((u) => ({
+            label: `${u.starred ? '★ ' : ''}${u.name}`,
+            checked: !p.mixPresetId && activeId === u.id,
+            action: () => {
+              applyUserPreset(u);
+              env.toast(`${u.name} applied`);
+            },
+          })),
+        ],
+      };
+    }
     case 'autotune': {
       const v = focusVocal(p);
       return {

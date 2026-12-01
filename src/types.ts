@@ -81,3 +81,13 @@ export interface Project {
 }
 
 export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+
+/** A user's saved favorite mix: vocal chain + beat chain snapshot (either part may be missing). */
+export interface UserPreset {
+  id: string;
+  name: string;
+  starred: boolean;
+  createdAt: number;
+  vocal: { fx: FxSettings; volume: number } | null;
+  beat: { fx: FxSettings; volume: number } | null;
+}

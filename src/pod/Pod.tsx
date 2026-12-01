@@ -12,6 +12,7 @@ import { flushAutosave, markSaved, markUnsaved, saveNow, useSaveStatus } from '.
 import { newProject } from '../defaults';
 import { importBeatFile } from '../ui/ImportBeat';
 import { togglePlay, toggleRecord } from '../ui/Transport';
+import { loadUserPresets, usePresets } from '../audio/userPresets';
 import { fmtLen, resolveScreen, type PodEnv, type Row, type ScreenRef } from './menus';
 import './pod.css';
 
@@ -67,6 +68,10 @@ export function Pod({ onStudio }: { onStudio: () => void }) {
   const transport = useStudio((s) => s.transport);
   const rec = useRecorderStatus();
   const save = useSaveStatus((s) => s.status);
+  usePresets((s) => s.presets); // re-render menus when favorites change
+  useEffect(() => {
+    loadUserPresets().catch(() => undefined);
+  }, []);
 
   const [stack, setStack] = useState<Entry[]>([{ ref: { id: 'main' }, index: 0 }]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -75,6 +80,21 @@ export function Pod({ onStudio }: { onStudio: () => void }) {
   const [inputs, setInputs] = useState<MediaDeviceInfo[]>([]);
   const [clicker, setClickerState] = useState(readClicker);
   const [busy, setBusy] = useState(false);
+  const [tip, setTip] = useState(() => {
+    try {
+      return localStorage.getItem('aquila.podTip') !== 'seen';
+    } catch {
+      return true;
+    }
+  });
+  const closeTip = useCallback(() => {
+    setTip(false);
+    try {
+      localStorage.setItem('aquila.podTip', 'seen');
+    } catch {
+      /* ignore */
+    }
+  }, []);
   const fileRef = useRef<HTMLInputElement>(null);
   const toastTimer = useRef(0);
 
@@ -163,6 +183,7 @@ export function Pod({ onStudio }: { onStudio: () => void }) {
         }
       },
       goStudio: onStudio,
+      showTip: () => setTip(true),
     }),
     [project, projects, inputs, rec.deviceId, rec.monitor, clicker, toast, run, onStudio],
   );
@@ -218,11 +239,11 @@ export function Pod({ onStudio }: { onStudio: () => void }) {
     [top, env, clicker],
   );
 
-  const select = useCallback(() => {
+  const select = useCallback((at?: number) => {
     const s = resolveScreen(top.ref, env);
     if (clicker) playClick(true);
     if (s.kind === 'list') {
-      const row: Row | undefined = s.rows[top.index];
+      const row: Row | undefined = s.rows[at ?? top.index];
       if (!row || row.disabled) return;
       if (row.open) setStack((st) => [...st, { ref: row.open!, index: 0 }]);
       else if (row.action) void row.action();
@@ -248,6 +269,11 @@ export function Pod({ onStudio }: { onStudio: () => void }) {
 
   const skip = useCallback(
     (dir: 1 | -1) => {
+      // On a number screen, ◀◀ / ▶▶ are − / + (easier than turning the wheel).
+      if (resolveScreen(top.ref, env).kind === 'value') {
+        scroll(dir);
+        return;
+      }
       if (clicker) playClick(true);
       const p = studio().project;
       const bar = (60 / p.bpm) * 4;
@@ -255,7 +281,7 @@ export function Pod({ onStudio }: { onStudio: () => void }) {
       const target = dir > 0 ? (Math.floor(pos / bar + 1e-6) + 1) * bar : pos - Math.floor(pos / bar) * bar > 0.25 ? Math.floor(pos / bar) * bar : Math.max(0, (Math.floor(pos / bar) - 1) * bar);
       engine.seek(Math.min(target, projectLength(p)));
     },
-    [clicker],
+    [clicker, top, env, scroll],
   );
 
   // ---------- keyboard ----------
@@ -266,7 +292,7 @@ export function Pod({ onStudio }: { onStudio: () => void }) {
       const map: Record<string, () => void> = {
         ArrowUp: () => scroll(-1),
         ArrowDown: () => scroll(1),
-        Enter: select,
+        Enter: () => select(),
         Escape: menu,
         Backspace: menu,
         ' ': playPause,
@@ -287,39 +313,130 @@ export function Pod({ onStudio }: { onStudio: () => void }) {
 
   const status = transport.isRecording ? 'rec' : transport.isPlaying ? 'play' : 'pause';
 
+  // What the center button does right now — always shown at the bottom of the screen.
+  let centerHint = '';
+  if (screen.kind === 'list') {
+    const row = screen.rows[top.index];
+    centerHint = !row || row.disabled ? '' : row.open ? 'Open' : row.checked !== undefined ? 'Choose' : 'Go';
+  } else if (screen.kind === 'value') centerHint = 'Done';
+  else if (screen.kind === 'record') centerHint = transport.isRecording ? 'Stop' : 'Record';
+  else centerHint = transport.isPlaying ? 'Pause' : 'Play';
+  const turnHint =
+    screen.kind === 'list' ? 'Move' : screen.kind === 'value' ? 'Change' : 'Volume';
+
+  // Swipe / mouse-wheel on the screen scrolls like the wheel. A tap (no movement) opens a row.
+  const swipe = useRef<{ y: number; acc: number; moved: boolean } | null>(null);
+  const screenWheel = useRef(0);
+
   return (
     <div className="pod-stage">
       <div className="pod" role="application" aria-label="Aquila click-wheel recorder">
         <div className="pod-screen" aria-live="polite">
           <div className="lcd">
             <div className="lcd-title">
-              <span className={`lcd-status ${status}`} aria-label={status}>
-                {status === 'rec' ? '●' : status === 'play' ? '▶' : '❚❚'}
-              </span>
+              {stack.length > 1 ? (
+                <button type="button" className="lcd-back" onClick={menu} aria-label="Back">
+                  ‹
+                </button>
+              ) : (
+                <span className={`lcd-status ${status}`} aria-label={status}>
+                  {status === 'rec' ? '●' : status === 'play' ? '▶' : '❚❚'}
+                </span>
+              )}
               <span className="lcd-title-text">{screen.title}</span>
               <span className={`lcd-batt ${save}`} title={`Save: ${save}`}>
                 <i />
               </span>
             </div>
-            <div className="lcd-body">
-              {screen.kind === 'list' && <ListView rows={screen.rows} index={top.index} onPick={(i) => {
-                setStack((st) => [...st.slice(0, -1), { ...st[st.length - 1], index: i }]);
-              }} />}
-              {screen.kind === 'value' && <ValueView {...screen} />}
+            <div
+              className="lcd-body"
+              onWheel={(e) => {
+                screenWheel.current += e.deltaY;
+                while (screenWheel.current >= 40) {
+                  screenWheel.current -= 40;
+                  scroll(1);
+                }
+                while (screenWheel.current <= -40) {
+                  screenWheel.current += 40;
+                  scroll(-1);
+                }
+              }}
+              onPointerDown={(e) => {
+                swipe.current = { y: e.clientY, acc: 0, moved: false };
+              }}
+              onPointerMove={(e) => {
+                const s = swipe.current;
+                if (!s || screen.kind !== 'list') return;
+                s.acc += e.clientY - s.y;
+                s.y = e.clientY;
+                if (Math.abs(s.acc) > 6) s.moved = true;
+                while (s.acc <= -24) {
+                  s.acc += 24;
+                  scroll(1);
+                }
+                while (s.acc >= 24) {
+                  s.acc -= 24;
+                  scroll(-1);
+                }
+              }}
+              onPointerUp={() => {
+                window.setTimeout(() => (swipe.current = null), 0);
+              }}
+            >
+              {screen.kind === 'list' && (
+                <ListView
+                  rows={screen.rows}
+                  index={top.index}
+                  onTap={(i) => {
+                    if (swipe.current?.moved) return;
+                    setStack((st) => [...st.slice(0, -1), { ...st[st.length - 1], index: i }]);
+                    select(i);
+                  }}
+                />
+              )}
+              {screen.kind === 'value' && <ValueView {...screen} onStep={scroll} />}
               {screen.kind === 'now' && <NowView volumeFlash={volumeFlash} />}
               {screen.kind === 'record' && <RecordView volumeFlash={volumeFlash} />}
+            </div>
+            <div className="lcd-hint" aria-hidden="true">
+              <span>↻ {turnHint}</span>
+              {centerHint && (
+                <span>
+                  <b className="dot" /> {centerHint}
+                </span>
+              )}
+              {stack.length > 1 && <span>MENU Back</span>}
             </div>
             {toastMsg && <div className="lcd-toast">{toastMsg}</div>}
           </div>
         </div>
 
-        <Wheel onScroll={scroll} onSelect={select} onMenu={menu} onPlay={playPause} onSkip={skip} />
+        <Wheel onScroll={scroll} onSelect={() => select()} onMenu={menu} onPlay={playPause} onSkip={skip} />
         <div className="pod-badge" aria-hidden="true">AQUILA · REC</div>
+        {tip && (
+          <div className="pod-tip" role="dialog" aria-label="How to use">
+            <b>Hi! Quick tour</b>
+            <ol>
+              <li>
+                <b>Turn the wheel</b> ↻ (drag in a circle) — or just <b>tap a row</b> on the screen.
+              </li>
+              <li>
+                <b>Orange button</b> = OK. <b>MENU</b> = back.
+              </li>
+              <li>
+                Follow the <b>① ② ③ ④</b> row at the top: beat → record → sound → export.
+              </li>
+            </ol>
+            <button type="button" className="primary" onClick={closeTip}>
+              Got it
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="pod-help">
-        <span>Drag the wheel in circles</span>
-        <span>Center = select · MENU = back</span>
+        <span>↻ Turn wheel or tap rows</span>
+        <span>● Orange = OK · MENU = back</span>
         <span>Keys: ↑↓ Enter Esc Space R</span>
         <button type="button" className="pod-studio-btn" onClick={onStudio}>
           Studio mode ⇄
@@ -346,7 +463,7 @@ export function Pod({ onStudio }: { onStudio: () => void }) {
 
 // ---------------- screens ----------------
 
-function ListView({ rows, index, onPick }: { rows: Row[]; index: number; onPick: (i: number) => void }) {
+function ListView({ rows, index, onTap }: { rows: Row[]; index: number; onTap: (i: number) => void }) {
   const start = Math.max(0, Math.min(index - Math.floor(VISIBLE_ROWS / 2), rows.length - VISIBLE_ROWS));
   const visible = rows.slice(start, start + VISIBLE_ROWS);
   return (
@@ -357,8 +474,8 @@ function ListView({ rows, index, onPick }: { rows: Row[]; index: number; onPick:
           return (
             <li
               key={idx}
-              className={`${idx === index ? 'sel' : ''} ${r.disabled ? 'dis' : ''}`}
-              onPointerDown={() => onPick(idx)}
+              className={`${idx === index ? 'sel' : ''} ${r.disabled ? 'dis' : ''} ${r.highlight ? 'hl' : ''}`}
+              onClick={() => onTap(idx)}
             >
               <span className="lbl">{r.label}</span>
               <span className="det">
@@ -379,15 +496,35 @@ function ListView({ rows, index, onPick }: { rows: Row[]; index: number; onPick:
   );
 }
 
-function ValueView({ value, min, max, format }: { value: number; min: number; max: number; format: (v: number) => string }) {
+function ValueView({
+  value,
+  min,
+  max,
+  format,
+  onStep,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  format: (v: number) => string;
+  onStep: (dir: number) => void;
+}) {
   const f = (value - min) / (max - min || 1);
   return (
     <div className="lcd-value">
-      <div className="big">{format(value)}</div>
+      <div className="val-row">
+        <button type="button" className="step" onClick={() => onStep(-1)} disabled={value <= min} aria-label="Less">
+          −
+        </button>
+        <div className="big">{format(value)}</div>
+        <button type="button" className="step" onClick={() => onStep(1)} disabled={value >= max} aria-label="More">
+          +
+        </button>
+      </div>
       <div className="bar">
         <i style={{ width: `${f * 100}%` }} />
       </div>
-      <div className="hint">Turn the wheel · center = done</div>
+      <div className="hint">Turn wheel, tap − +, or ◀◀ ▶▶</div>
     </div>
   );
 }
@@ -455,6 +592,26 @@ function RecordView({ volumeFlash }: { volumeFlash: number }) {
   const armed = useStudio((s) => s.transport.armedTrackId);
   const rec = useRecorderStatus();
   const meterRef = useRef<HTMLDivElement>(null);
+  const [count, setCount] = useState(0);
+  const recStart = useRef(0);
+
+  // Count-in: while recording, the engine position is behind the take start during the lead-in.
+  useEffect(() => {
+    if (!isRec) {
+      setCount(0);
+      return;
+    }
+    recStart.current = studio().transport.position;
+    let raf = 0;
+    const tick = () => {
+      const beat = 60 / studio().project.bpm;
+      const left = recStart.current - engine.getPosition();
+      setCount(left > 0.02 ? Math.ceil(left / beat) : 0);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [isRec]);
 
   // input meter: 16 LCD segments
   useEffect(() => {
@@ -477,9 +634,14 @@ function RecordView({ volumeFlash }: { volumeFlash: number }) {
   const armedName = project.tracks.find((t) => t.id === armed)?.name ?? 'new vocal track';
   return (
     <div className={`lcd-rec ${isRec ? 'on' : ''}`}>
+      {count > 0 && (
+        <div className="countin" aria-live="assertive">
+          <span key={count}>{count}</span>
+        </div>
+      )}
       <div className="rec-top">
         <span className="dot">●</span>
-        <b>{isRec ? 'RECORDING' : 'READY'}</b>
+        <b>{isRec ? (count > 0 ? 'GET READY' : 'RECORDING') : 'READY'}</b>
         <span className="t">{fmtLen(pos)}</span>
       </div>
       <div className="meter" ref={meterRef} aria-label="Input level">

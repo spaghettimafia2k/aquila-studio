@@ -18,3 +18,28 @@
 .pp-at-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .pp-at-head h3 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); }
 .pp-target { font-size: 12px; margin-bottom: 8px; color: var(--text); }
+
+/* My presets (user favorites) */
+.mp { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.mp-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+.mp-head h3 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); }
+.mp-file { display: flex; gap: 4px; }
+.mp-file button { font-size: 11px; padding: 3px 8px; }
+.mp-save { display: flex; gap: 4px; }
+.mp-save input { flex: 1; min-width: 0; }
+.mp-save button { white-space: nowrap; }
+.mp-msg { font-size: 11px; margin: 6px 0 0; color: var(--ok); }
+.mp-msg.is-error { color: var(--rec); }
+.mp-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; }
+.mp-row { display: flex; align-items: stretch; gap: 2px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.mp-row.is-active { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.mp-row button { border-color: transparent; background: transparent; }
+.mp-row button:hover:not(:disabled) { background: var(--panel-2); }
+.mp-apply { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 6px; }
+.mp-name { font-weight: 600; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-parts { font-size: 11px; color: var(--text-dim); }
+.mp-rename { flex: 1; min-width: 0; margin: 4px 0; }
+.mp-star { padding: 0 8px; font-size: 15px; color: var(--text-dim); }
+.mp-star.on { color: var(--accent); }
+.mp-icon { padding: 0 8px; color: var(--text-dim); }
+.mp-row .mp-del:hover:not(:disabled) { color: var(--rec); }

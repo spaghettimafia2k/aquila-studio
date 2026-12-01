@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useStudio } from '../state/store';
 import { MIX_PRESETS, applyMixPreset } from '../audio/mixPresets';
 import { AutotuneControls } from './FxControls';
+import { MyPresets } from './MyPresets';
 import './FxControls.css';
 import './PresetPicker.css';
 
@@ -35,6 +36,8 @@ export function PresetPicker() {
         ))}
       </div>
       <p className="pp-note">Applies to all vocal tracks and balances the beat.</p>
+
+      <MyPresets />
 
       <div className="pp-at">
         <div className="pp-at-head">

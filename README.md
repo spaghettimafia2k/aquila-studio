@@ -10,6 +10,7 @@ A browser music studio. Import a beat, record your vocals over it, mix, and expo
 - **Recording**: count-in, metronome, mic select, input meter, latency offset, optional monitoring through the FX chain.
 - **Auto-tune**: real-time pitch correction (YIN + PSOLA AudioWorklet), key/scale aware, presets: Natural, Light, Hard Tune, Melodic Trap.
 - **Mix presets by record type**: Rap/Trap, Melodic Rap, R&B/Soul, Pop, Rock, Drill, Afrobeat, Podcast/Voice-over, Acoustic. One click sets the whole vocal chain and beat level.
+- **My presets (favorites)**: save your current vocal + beat settings as a preset, star, rename, apply in one click (also in Pocket mode), and export/import them as a `.json` file to move them to another device.
 - **Mixer**: strips with meters, fader, pan, mute/solo and insert FX: EQ, compressor, de-esser, saturation, delay, reverb, auto-tune. Master limiter.
 - **Projects**: work is autosaved locally (IndexedDB) and stays in your browser.
 - **Export**: WAV mixdown (16/24-bit), stems, and `.aquila` project backups.
