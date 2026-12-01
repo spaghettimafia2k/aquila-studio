@@ -24,8 +24,14 @@ export function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <div className="brand">
-          <span className="brand-mark">▲</span> Aquila <span className="brand-sub">Studio</span>
+        <div className="brand" aria-label="Aquila Studio">
+          <span className="brand-mark" aria-hidden="true">▲</span>
+          {'AQUILA'.split('').map((ch, i) => (
+            <span key={i} className="rn" aria-hidden="true">
+              {ch}
+            </span>
+          ))}
+          <span className="brand-sub" aria-hidden="true">Studio</span>
         </div>
         <Transport />
         <Projects />

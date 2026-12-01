@@ -99,7 +99,7 @@ const ClipView = memo(function ClipView({ clip, zoom, color, selected, bufVersio
   const width = Math.max(2, clip.duration * zoom);
   const waveH = ROW_H - 8 - 16;
   useEffect(() => {
-    if (canvasRef.current) drawWave(canvasRef.current, clip, width, waveH, 'rgba(255,255,255,0.85)');
+    if (canvasRef.current) drawWave(canvasRef.current, clip, width, waveH, 'rgba(18,18,18,0.82)');
   }, [clip.audioId, clip.offset, clip.duration, width, waveH, bufVersion, clip]);
   const missing = !getBuffer(clip.audioId);
   return (

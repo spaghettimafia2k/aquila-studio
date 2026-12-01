@@ -1,7 +1,7 @@
 .bf { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .bf-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .bf-chip { padding: 3px 9px; border-radius: 999px; font-size: 12px; }
-.bf-chip.active { background: var(--accent); color: #1a1207; border-color: var(--accent); font-weight: 600; }
+.bf-chip.active { background: var(--accent); color: var(--ink); border-color: var(--accent); font-weight: 600; }
 .bf-row { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .bf-row input[type='text'] { flex: 1 1 auto; min-width: 0; }
 .bf-bad { border-color: var(--rec) !important; }

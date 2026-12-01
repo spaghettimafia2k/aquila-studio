@@ -1,58 +1,138 @@
-/* Global theme + layout (owned by lead). Components add their own CSS file next to them. */
+/* Global theme + layout — "Riot Zine": punk collage on a grainy sky.
+   Sky-blue backdrop with clouds, cream paper cut-out panels with ink borders and hard shadows,
+   mohawk orange-red accents, grass-green meters/OK, black silhouette ink. */
 :root {
-  --bg: #121318;
-  --bg-2: #181a21;
-  --panel: #1e2129;
-  --panel-2: #262a34;
-  --line: #313644;
-  --text: #e7e9ee;
-  --text-dim: #9aa1b2;
-  --accent: #ff8a3d;
-  --accent-2: #4fc3f7;
-  --rec: #ff4d5e;
-  --ok: #66d19e;
-  --radius: 8px;
-  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  color-scheme: dark;
+  /* collage palette */
+  --sky: #3b8eea;
+  --sky-2: #8ccaf7;
+  --cloud: #fbfbf7;
+  --grass: #4fae3c;
+  --mohawk: #ff4b1f;
+  --mohawk-2: #ff9a1f;
+  --ink: #121212;
+
+  /* semantic tokens (used by all components) */
+  --bg: #ebe3cf;        /* newsprint: timeline lanes, inner wells */
+  --bg-2: #f6f1e4;      /* paper: inputs, toolbars */
+  --panel: #fbf8ef;     /* light paper: cards, headers */
+  --panel-2: #fff1a8;   /* highlighter: selected */
+  --line: #b8ad92;      /* pencil line */
+  --text: #151515;
+  --text-dim: #5f5848;
+  --accent: var(--mohawk);
+  --accent-2: #1d6bd1;
+  --rec: #e5162b;
+  --ok: #2f9e3a;
+  --radius: 4px;
+  --shadow: 4px 4px 0 var(--ink);
+  --shadow-sm: 2px 2px 0 var(--ink);
+  --font: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --display: 'Rubik Mono One', 'Arial Black', Impact, sans-serif;
+  --mono: 'Space Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme: light;
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--text); font: 14px/1.4 var(--font); }
+body {
+  color: var(--text); font: 14px/1.4 var(--font);
+  background-color: var(--sky);
+  /* clouds + sky gradient + a strip of grass at the bottom edge */
+  background-image:
+    radial-gradient(60px 26px at 12% 14%, var(--cloud) 60%, transparent 62%),
+    radial-gradient(90px 34px at 17% 12%, var(--cloud) 60%, transparent 62%),
+    radial-gradient(70px 28px at 82% 9%, var(--cloud) 60%, transparent 62%),
+    radial-gradient(110px 38px at 88% 13%, var(--cloud) 60%, transparent 62%),
+    radial-gradient(80px 30px at 55% 30%, rgba(251,251,247,.85) 60%, transparent 62%),
+    linear-gradient(180deg, #2f7fe0 0%, var(--sky) 45%, var(--sky-2) 92%, var(--grass) 92.2%, #3d9530 100%);
+  background-attachment: fixed;
+}
+/* print grain over everything (decorative, never blocks input) */
+body::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  background-image: var(--grain); opacity: .16; mix-blend-mode: multiply;
+}
 button, input, select { font: inherit; color: inherit; }
 button {
-  background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px;
-  padding: 6px 10px; cursor: pointer;
+  background: var(--panel); border: 2px solid var(--ink); border-radius: var(--radius);
+  padding: 5px 10px; cursor: pointer; font-weight: 600; box-shadow: var(--shadow-sm);
+  transition: transform .06s, box-shadow .06s;
 }
-button:hover { border-color: var(--accent); }
-button:disabled { opacity: .5; cursor: default; }
-button.primary { background: var(--accent); color: #1a1207; border-color: var(--accent); font-weight: 600; }
-input[type='text'], input[type='number'], select {
-  background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px;
+button:hover { background: #fff; }
+button:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
+button:disabled { opacity: .45; cursor: default; transform: none; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--mohawk-2); outline-offset: 1px; }
+button.primary {
+  background: linear-gradient(180deg, var(--mohawk-2), var(--mohawk)); color: var(--ink);
+  border-color: var(--ink); font-weight: 700;
 }
-input[type='range'] { accent-color: var(--accent); }
-h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); margin: 0 0 8px; }
+input[type='text'], input[type='number'], input[type='url'], input[type='search'], select {
+  background: var(--bg-2); border: 2px solid var(--ink); border-radius: var(--radius); padding: 4px 8px;
+}
+input[type='range'] { accent-color: var(--mohawk); }
+input[type='checkbox'] { accent-color: var(--mohawk); }
+h2 {
+  font: 12px/1 var(--display); text-transform: uppercase; letter-spacing: .04em; color: var(--ink);
+  margin: 0 0 10px; display: inline-block; padding: 5px 8px 4px; background: var(--cloud);
+  border: 2px solid var(--ink); box-shadow: var(--shadow-sm); transform: rotate(-1.5deg);
+}
+::selection { background: var(--mohawk-2); color: var(--ink); }
 
+/* ---------- layout: cut-out paper panels on the sky ---------- */
 .app {
-  display: grid; height: 100%;
-  grid-template-columns: 300px 1fr;
-  grid-template-rows: auto 1fr auto;
+  display: grid; height: 100%; gap: 10px; padding: 10px;
+  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas: 'header header' 'side main' 'mixer mixer';
 }
-.app-header {
-  grid-area: header; display: flex; align-items: center; gap: 16px;
-  padding: 8px 14px; background: var(--bg-2); border-bottom: 1px solid var(--line); flex-wrap: wrap;
+.app-side, .app-main, .app-mixer,
+.app-header .transport, .app-header .projects {
+  background: var(--panel); border: 2px solid var(--ink); box-shadow: var(--shadow); border-radius: 2px;
 }
-.brand { font-weight: 700; font-size: 18px; white-space: nowrap; }
-.brand-mark { color: var(--accent); }
-.brand-sub { color: var(--text-dim); font-weight: 400; }
-.app-side { grid-area: side; overflow: auto; border-right: 1px solid var(--line); background: var(--bg-2); }
-.side-section { padding: 12px; border-bottom: 1px solid var(--line); }
+/* header: logo sits directly on the sky; controls are paper strips taped on */
+.app-header {
+  grid-area: header; display: flex; align-items: center; gap: 14px; padding: 2px 0; flex-wrap: wrap;
+}
+.app-header .transport { padding: 8px 12px; transform: rotate(-.25deg); }
+.app-header .projects { padding: 8px 12px; transform: rotate(.4deg); }
+.app-side { grid-area: side; overflow: auto; background: var(--bg-2); }
+.side-section { padding: 12px; border-bottom: 2px dashed var(--line); }
+.side-section:last-child { border-bottom: 0; }
 .app-main { grid-area: main; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
-.app-mixer { grid-area: mixer; border-top: 1px solid var(--line); background: var(--bg-2); max-height: 42vh; overflow: auto; }
-.panel-stub { padding: 8px; color: var(--text-dim); border: 1px dashed var(--line); border-radius: var(--radius); }
+.app-mixer { grid-area: mixer; max-height: 42vh; overflow: auto; background: var(--bg-2); }
+.panel-stub { padding: 8px; color: var(--text-dim); border: 2px dashed var(--line); border-radius: var(--radius); }
+
+/* ---------- ransom-note logo ---------- */
+.brand { display: flex; align-items: center; gap: 3px; white-space: nowrap; user-select: none; }
+.brand-mark {
+  width: 34px; height: 34px; display: grid; place-items: center; margin-right: 6px;
+  background: var(--ink); color: var(--mohawk); font-size: 20px; border-radius: 2px; transform: rotate(-4deg);
+}
+.rn {
+  display: inline-block; font: 17px/1 var(--display); padding: 5px 5px 4px; border: 2px solid var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+.rn:nth-child(6n + 2) { background: var(--mohawk); color: var(--ink); transform: rotate(-5deg); }
+.rn:nth-child(6n + 3) { background: var(--cloud); color: var(--ink); transform: rotate(3deg) translateY(2px); }
+.rn:nth-child(6n + 4) { background: var(--ink); color: var(--cloud); transform: rotate(-2deg); }
+.rn:nth-child(6n + 5) { background: var(--sky-2); color: var(--ink); transform: rotate(4deg) translateY(-1px); }
+.rn:nth-child(6n + 6) { background: var(--grass); color: var(--ink); transform: rotate(-3deg) translateY(1px); }
+.rn:nth-child(6n + 7) { background: var(--mohawk-2); color: var(--ink); transform: rotate(2deg); }
+.brand-sub {
+  margin-left: 8px; font: 700 11px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase;
+  color: var(--cloud); background: var(--ink); padding: 4px 6px; transform: rotate(2deg);
+}
 
 @media (max-width: 800px) {
-  .app { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; grid-template-areas: 'header' 'side' 'main' 'mixer'; }
-  .app-side { max-height: 35vh; border-right: 0; border-bottom: 1px solid var(--line); }
+  .app {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(320px, 1fr) auto;
+    grid-template-areas: 'header' 'side' 'main' 'mixer'; height: auto; min-height: 100%; padding: 8px;
+  }
+  .app-side { max-height: 40vh; }
+  .rn { font-size: 14px; }
+  .app-header .transport, .app-header .projects { flex: 1 1 100%; transform: none; }
+  .tp-group { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
 }

@@ -16,4 +16,4 @@
 
 .fxc-presets { display: flex; flex-wrap: wrap; gap: 4px; }
 .fxc-presets button { padding: 3px 8px; font-size: 12px; border-radius: 999px; background: var(--bg-2); }
-.fxc-presets button.is-active { background: var(--accent); border-color: var(--accent); color: #1a1207; font-weight: 600; }
+.fxc-presets button.is-active { background: var(--accent); border-color: var(--accent); color: var(--ink); font-weight: 600; }

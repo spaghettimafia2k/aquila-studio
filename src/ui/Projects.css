@@ -18,7 +18,7 @@
 .pj-pop {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 50;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); padding: 4px;
+  box-shadow: var(--shadow); border: 2px solid var(--ink); padding: 4px;
 }
 .pj-list { width: 300px; max-height: 60vh; overflow: auto; }
 .pj-empty { padding: 10px; color: var(--text-dim); }

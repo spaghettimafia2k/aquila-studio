@@ -17,8 +17,8 @@ export default defineConfig({
         name: 'Aquila Studio',
         short_name: 'Aquila',
         description: 'Browser music studio: import a beat, record vocals, export WAV.',
-        theme_color: '#14161c',
-        background_color: '#14161c',
+        theme_color: '#3b8eea',
+        background_color: '#3b8eea',
         display: 'standalone',
         orientation: 'any',
         // Relative so the app works under a GitHub Pages subpath.
@@ -40,6 +40,18 @@ export default defineConfig({
         clientsClaim: true,
         skipWaiting: true,
         navigateFallback: 'index.html',
+        // Google Fonts: cache-first so the theme fonts work offline after the first visit.
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'google-fonts',
+              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
       },
       devOptions: { enabled: false },
     }),

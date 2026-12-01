@@ -163,18 +163,18 @@ function PeakMeter({ getAnalyser }: { getAnalyser: () => AnalyserNode | undefine
       const y = dbToY(level, H);
       if (level > METER_MIN_DB) {
         const grad = g.createLinearGradient(0, H, 0, 0);
-        grad.addColorStop(0, '#2fae6b');
-        grad.addColorStop(dbNorm(-12), '#66d19e');
-        grad.addColorStop(dbNorm(-4), '#ffd54f');
-        grad.addColorStop(dbNorm(-0.5), '#ff8a3d');
-        grad.addColorStop(dbNorm(0), '#ff4d5e');
-        grad.addColorStop(1, '#ff4d5e');
+        grad.addColorStop(0, '#2f9e3a');
+        grad.addColorStop(dbNorm(-12), '#4fae3c');
+        grad.addColorStop(dbNorm(-4), '#ffd21f');
+        grad.addColorStop(dbNorm(-0.5), '#ff9a1f');
+        grad.addColorStop(dbNorm(0), '#ff4b1f');
+        grad.addColorStop(1, '#ff4b1f');
         g.fillStyle = grad;
         g.fillRect(0, y, W, H - y);
       }
       if (hold > METER_MIN_DB + 1) {
         const hy = dbToY(hold, H);
-        g.fillStyle = hold >= 0 ? '#ff4d5e' : '#e7e9ee';
+        g.fillStyle = hold >= 0 ? '#ff4b1f' : '#e7e9ee';
         g.fillRect(0, Math.max(0, hy - dpr), W, 2 * dpr);
       }
       // 0 dB tick

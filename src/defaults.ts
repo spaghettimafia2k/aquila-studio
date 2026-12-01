@@ -24,7 +24,7 @@ export function defaultFx(): FxSettings {
   };
 }
 
-const COLORS = ['#ff8a3d', '#4fc3f7', '#ab7df8', '#66d19e', '#f06292', '#ffd54f', '#4db6ac', '#90a4ae'];
+const COLORS = ['#ff4b1f', '#3b8eea', '#4fae3c', '#ffd21f', '#ff7eb6', '#9b6bff', '#18c2b4', '#ff9a1f'];
 
 export function newTrack(kind: TrackKind, index: number, name?: string): Track {
   return {

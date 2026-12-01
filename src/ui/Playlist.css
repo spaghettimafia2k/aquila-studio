@@ -1,6 +1,6 @@
 .playlist {
-  --pl-bar: rgba(255, 255, 255, 0.10);
-  --pl-beat: rgba(255, 255, 255, 0.035);
+  --pl-bar: rgba(18, 18, 18, 0.22);
+  --pl-beat: rgba(18, 18, 18, 0.07);
   display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0;
   user-select: none;
 }
@@ -30,9 +30,9 @@
 }
 .pl-loop {
   position: absolute; bottom: 0; height: 12px; cursor: grab;
-  background: rgba(154, 161, 178, 0.25); border: 1px solid rgba(154, 161, 178, 0.5); border-radius: 3px;
+  background: rgba(18, 18, 18, 0.12); border: 2px solid rgba(18, 18, 18, 0.4); border-radius: 3px;
 }
-.pl-loop.on { background: rgba(79, 195, 247, 0.3); border-color: var(--accent-2); }
+.pl-loop.on { background: rgba(255, 154, 31, 0.45); border-color: var(--accent-2); }
 .pl-loop-edge { position: absolute; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
 .pl-loop-edge.left { left: -3px; }
 .pl-loop-edge.right { right: -3px; }
@@ -53,34 +53,34 @@
 .pl-th-color { width: 22px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
 .pl-th-btns { display: flex; gap: 4px; align-items: center; }
 .pl-tb { width: 26px; height: 22px; padding: 0; font-size: 11px; font-weight: 700; }
-.pl-tb.mute.on { background: #ffd54f; color: #1a1207; border-color: #ffd54f; }
-.pl-tb.solo.on { background: var(--ok); color: #0c1a12; border-color: var(--ok); }
+.pl-tb.mute.on { background: var(--mohawk-2); color: var(--ink); }
+.pl-tb.solo.on { background: var(--grass); color: var(--ink); }
 .pl-tb.arm { color: var(--rec); }
-.pl-tb.arm.on { background: var(--rec); color: #fff; border-color: var(--rec); }
+.pl-tb.arm.on { background: var(--rec); color: #fff; }
 .pl-tb.del { margin-left: auto; color: var(--text-dim); }
 .pl-th-kind { font-size: 10px; text-transform: uppercase; color: var(--text-dim); letter-spacing: .06em; }
 
 .pl-lane { position: relative; flex-shrink: 0; background-color: var(--bg); }
-.pl-lane.armed { background-color: rgba(255, 77, 94, 0.04); }
-.pl-lane-loop { position: absolute; top: 0; bottom: 0; background: rgba(79, 195, 247, 0.05); pointer-events: none; }
+.pl-lane.armed { background-color: rgba(229, 22, 43, 0.06); }
+.pl-lane-loop { position: absolute; top: 0; bottom: 0; background: rgba(255, 154, 31, 0.10); pointer-events: none; }
 
 .pl-clip {
   position: absolute; top: 4px; bottom: 4px; overflow: hidden; cursor: grab; touch-action: none;
-  background: color-mix(in srgb, var(--clip-color) 35%, #14161c);
-  border: 1px solid color-mix(in srgb, var(--clip-color) 70%, #000);
+  background: color-mix(in srgb, var(--clip-color) 38%, #fbf8ef);
+  border: 2px solid var(--ink); box-shadow: var(--shadow-sm);
   border-radius: 5px;
 }
 .pl-clip:active { cursor: grabbing; }
-.pl-clip.selected { border-color: #fff; box-shadow: 0 0 0 1px #fff; }
+.pl-clip.selected { border-color: var(--ink); box-shadow: 0 0 0 2px var(--mohawk-2), var(--shadow-sm); }
 .pl-clip-name {
   height: 16px; padding: 0 6px; font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis; background: color-mix(in srgb, var(--clip-color) 75%, #000); color: #fff;
+  text-overflow: ellipsis; background: var(--clip-color); color: var(--ink); font-weight: 700;
 }
 .pl-clip-wave { display: block; width: 100%; height: calc(100% - 16px); pointer-events: none; }
 .pl-clip-edge { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; z-index: 1; }
 .pl-clip-edge.left { left: 0; }
 .pl-clip-edge.right { right: 0; }
-.pl-clip-edge:hover { background: rgba(255, 255, 255, 0.15); }
+.pl-clip-edge:hover { background: rgba(18, 18, 18, 0.15); }
 
 .pl-playhead {
   position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; z-index: 2;
