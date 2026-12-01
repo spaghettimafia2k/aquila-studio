@@ -66,6 +66,19 @@ export function flushAutosave(): Promise<void> {
   return toSave ? doSave(toSave) : chain;
 }
 
+/**
+ * Run `fn` on the save chain, after any in-flight save, with no save interleaving.
+ * Use for destructive storage ops (e.g. deleting a project) so a queued save can't undo them.
+ */
+export function runExclusive<T>(fn: () => Promise<T>): Promise<T> {
+  const result = chain.then(fn);
+  chain = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
+
 /** Save the current project immediately (Save button). Saves even a pristine project. */
 export function saveNow(): Promise<void> {
   if (timer) clearTimeout(timer);
@@ -85,6 +98,7 @@ export function markUnsaved(): void {
   if (timer) clearTimeout(timer);
   timer = null;
   pending = null;
+  lastSaved = null;
   statusStore.setState({ status: 'idle', message: '' });
 }
 

@@ -1,0 +1,21 @@
+.update-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 10px 8px 14px;
+  background: var(--panel, #fbf8ef);
+  color: var(--text, #151515);
+  border: 2px solid var(--ink, #121212);
+  border-radius: var(--radius, 4px);
+  box-shadow: var(--shadow, 4px 4px 0 #121212);
+  font: 600 13px/1.2 var(--font, system-ui, sans-serif);
+}
+.update-toast button { padding: 4px 10px; }
+.update-toast button:disabled { opacity: 0.5; cursor: not-allowed; }
+.update-toast__dismiss { padding: 2px 8px; line-height: 1; }

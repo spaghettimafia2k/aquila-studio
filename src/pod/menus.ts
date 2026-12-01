@@ -135,7 +135,7 @@ export function resolveScreen(ref: ScreenRef, env: PodEnv): Screen {
             label: g,
             detail: '↗',
             action: () => {
-              window.open(youTubeSearchUrl(g, ''), '_blank', 'noopener');
+              window.open(youTubeSearchUrl(g, ''), '_blank', 'noopener,noreferrer');
               env.toast('Get the free download link, check the license');
             },
           })),

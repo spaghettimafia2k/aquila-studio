@@ -4,6 +4,7 @@ import { useStudio } from '../state/store';
 import { newProject } from '../defaults';
 import { engine } from '../audio/engine';
 import { clearBuffers } from '../audio/buffers';
+import { recorder } from '../audio/recorder';
 import { downloadBlob, exportMixdown, exportTrackStems } from '../audio/exportWav';
 import {
   deleteProject,
@@ -15,7 +16,7 @@ import {
   setLastProjectId,
   type ProjectSummary,
 } from '../storage/db';
-import { flushAutosave, markSaved, markUnsaved, saveNow, useSaveStatus } from '../storage/autosave';
+import { flushAutosave, markSaved, markUnsaved, runExclusive, saveNow, useSaveStatus } from '../storage/autosave';
 import './Projects.css';
 
 const fmtDate = (t: number) =>
@@ -113,8 +114,9 @@ export function Projects() {
   const onDelete = (s: ProjectSummary) => {
     if (!confirm(`Delete "${s.name}"? This cannot be undone.`)) return;
     void run('delete', async () => {
-      await deleteProject(s.id);
+      // Drop any queued save of the open project, then delete on the save chain so an in-flight save can't resurrect it.
       if (s.id === useStudio.getState().project.id) markUnsaved();
+      await runExclusive(() => deleteProject(s.id));
       setOpenList(await listProjects());
     });
   };
@@ -143,6 +145,7 @@ export function Projects() {
   const onImportFile = (file: File) =>
     run('import', async () => {
       setMenu(false);
+      if (useStudio.getState().transport.isRecording || recorder.isRecording()) throw new Error('Stop recording first');
       await flushAutosave();
       const id = await importBackup(file);
       engine.stop();
@@ -214,7 +217,14 @@ export function Projects() {
           <div className="pj-pop pj-menu" role="menu">
             <button role="menuitem" onClick={onStems} disabled={project.clips.length === 0}>Export stems (WAV per track)</button>
             <button role="menuitem" onClick={onBackup}>Backup project (.aquila)</button>
-            <button role="menuitem" onClick={() => fileRef.current?.click()}>Import backup…</button>
+            <button
+              role="menuitem"
+              onClick={() => (isRecording ? setError('Stop recording first') : fileRef.current?.click())}
+              disabled={isRecording}
+              title={isRecording ? 'Stop recording first' : undefined}
+            >
+              Import backup…
+            </button>
           </div>
         )}
       </div>

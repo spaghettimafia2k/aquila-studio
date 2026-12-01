@@ -2,3 +2,18 @@ node_modules
 dist
 dev-dist
 *.local
+
+# env / secrets
+.env*
+
+# logs, OS and editor files
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# local scratch / test output
+__smoke*
+coverage/

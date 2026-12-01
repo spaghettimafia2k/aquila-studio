@@ -3,6 +3,7 @@ import { useStudio, studio } from '../state/store';
 import { engine, projectLength } from '../audio/engine';
 import { getBuffer, onBuffersChange } from '../audio/buffers';
 import type { Clip, Track } from '../types';
+import { MAX_TIMELINE_SEC } from '../storage/normalize';
 import './Playlist.css';
 
 const HEADER_W = 200;
@@ -366,7 +367,7 @@ export function Playlist() {
     const bufDur = getBuffer(o.audioId)?.duration ?? o.offset + o.duration;
     let p: Clip = o;
     if (d.mode === 'move') {
-      const start = Math.max(0, snap(o.start + dt, e.altKey));
+      const start = Math.min(Math.max(0, snap(o.start + dt, e.altKey)), MAX_TIMELINE_SEC - o.duration);
       const lane = laneAt(e.clientX, e.clientY);
       p = { ...o, start, trackId: lane ?? o.trackId };
     } else if (d.mode === 'trimL') {
@@ -445,15 +446,15 @@ export function Playlist() {
     const minLen = e.altKey ? 0.05 : beat;
     let p = o;
     if (d.mode === 'loopMove') {
-      const start = Math.max(0, snap(o.start + dt, e.altKey));
+      const start = Math.min(Math.max(0, snap(o.start + dt, e.altKey)), MAX_TIMELINE_SEC - (o.end - o.start));
       p = { start, end: start + (o.end - o.start) };
     } else if (d.mode === 'loopL') {
       p = { start: Math.max(0, Math.min(snap(o.start + dt, e.altKey), o.end - minLen)), end: o.end };
     } else if (d.mode === 'loopR') {
-      p = { start: o.start, end: Math.max(snap(o.end + dt, e.altKey), o.start + minLen) };
+      p = { start: o.start, end: Math.min(Math.max(snap(o.end + dt, e.altKey), o.start + minLen), MAX_TIMELINE_SEC) };
     } else {
       const t = snap(rulerTime(e.clientX, e.currentTarget), e.altKey);
-      p = { start: Math.min(d.t0, t), end: Math.max(d.t0, t) };
+      p = { start: Math.min(d.t0, t), end: Math.min(Math.max(d.t0, t), MAX_TIMELINE_SEC) };
     }
     setDrag({ ...d, preview: p });
   };

@@ -28,6 +28,10 @@ function readClicker(): boolean {
   }
 }
 
+function assertNotRecording() {
+  if (studio().transport.isRecording || recorder.isRecording()) throw new Error('Stop recording first');
+}
+
 // ---- clicker sound (straight to the speakers: never recorded or exported) ----
 let clickBuf: AudioBuffer | null = null;
 function playClick(strong = false) {
@@ -118,6 +122,7 @@ export function Pod({ onStudio }: { onStudio: () => void }) {
         }),
       newProject: () =>
         run('New project…', async () => {
+          assertNotRecording();
           await flushAutosave();
           engine.stop();
           clearBuffers();
@@ -129,6 +134,7 @@ export function Pod({ onStudio }: { onStudio: () => void }) {
         }),
       openProject: (id: string) =>
         run('Opening…', async () => {
+          assertNotRecording();
           await flushAutosave();
           engine.stop();
           const p = await loadProject(id, { replaceRegistry: true });
@@ -144,7 +150,10 @@ export function Pod({ onStudio }: { onStudio: () => void }) {
           toast('Saved');
         }),
       setInput: (id: string) => void recorder.openInput(id),
-      setMonitor: (on: boolean) => void recorder.setMonitor(on),
+      setMonitor: (on: boolean) => {
+        if (on) toast('Use headphones — speakers will feed back');
+        void recorder.setMonitor(on);
+      },
       setClicker: (on: boolean) => {
         setClickerState(on);
         try {
@@ -162,15 +171,21 @@ export function Pod({ onStudio }: { onStudio: () => void }) {
   const screen = resolveScreen(top.ref, env);
 
   // Load async data when a screen that needs it opens.
+  // The mic is held only while the Record / Inputs screens are up (or while recording/monitoring).
   useEffect(() => {
     if (top.ref.id === 'open') void listProjects().then(setProjects);
-    if (top.ref.id === 'inputs') {
-      void (async () => {
-        if (!recorder.status.inputOpen) await recorder.openInput();
-        setInputs(await recorder.listInputs());
-      })();
-    }
-    if (top.ref.id === 'record' && !recorder.status.inputOpen) void recorder.openInput();
+    if (top.ref.id !== 'inputs' && top.ref.id !== 'record') return;
+    const release = recorder.retain();
+    let alive = true;
+    void (async () => {
+      if (!recorder.status.inputOpen) await recorder.openInput();
+      if (alive && top.ref.id === 'inputs') setInputs(await recorder.listInputs());
+    })();
+    return () => {
+      alive = false;
+      // Deferred so moving between Record and Inputs doesn't close/reopen the mic.
+      window.setTimeout(release, 0);
+    };
   }, [top.ref.id]);
 
   // ---------- wheel actions ----------

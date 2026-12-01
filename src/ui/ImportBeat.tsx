@@ -7,10 +7,23 @@ import './ImportBeat.css';
 
 const ACCEPT = '.mp3,.wav,.wave,.ogg,.m4a,.flac,audio/mpeg,audio/wav,audio/x-wav';
 
+const MAX_FILE_BYTES = 300 * 1024 * 1024;
+const MAX_DURATION_SEC = 20 * 60;
+
+/** Error with a message that is safe and friendly to show the user as-is. */
+export class BeatImportError extends Error {}
+
 export async function importBeatFile(file: File): Promise<void> {
+  if (file.size > MAX_FILE_BYTES) throw new BeatImportError('File too large (max 300 MB)');
   const ctx = engine.getContext();
   const data = await file.arrayBuffer();
-  const buffer = await ctx.decodeAudioData(data);
+  let buffer: AudioBuffer;
+  try {
+    buffer = await ctx.decodeAudioData(data);
+  } catch {
+    throw new BeatImportError('Could not decode file. Use an MP3 or WAV.');
+  }
+  if (buffer.duration > MAX_DURATION_SEC) throw new BeatImportError('Beat too long (max 20 minutes)');
   const audioId = uid();
   registerBuffer(audioId, buffer, file);
   const s = studio();
@@ -46,7 +59,11 @@ export function ImportBeat() {
     try {
       await importBeatFile(file);
     } catch (err) {
-      setError(`Could not decode "${file.name}". Use an MP3 or WAV file.`);
+      setError(
+        err instanceof BeatImportError && !err.message.startsWith('Could not decode')
+          ? err.message
+          : `Could not decode "${file.name}". Use an MP3 or WAV file.`,
+      );
       console.error(err);
     } finally {
       setBusy(false);

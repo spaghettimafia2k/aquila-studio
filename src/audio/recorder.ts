@@ -19,6 +19,10 @@ export interface RecorderStatus {
 
 interface Take {
   trackId: string;
+  /** Project the take was started in; the take is dropped if the project changes. */
+  projectId: string;
+  /** Capture node this take was started on (the input may be closed/reopened later). */
+  node: AudioWorkletNode;
   /** Timeline position that sounded at `ctxTime`. */
   position: number;
   /** Context frame from which captured samples belong to `position`. */
@@ -28,7 +32,21 @@ interface Take {
 
 type WorkletMsg = { type: 'data'; frame: number; data: Float32Array } | { type: 'stopped' };
 
-const loadedCtx = new WeakSet<BaseAudioContext>();
+const IDLE_CLOSE_MS = 30_000;
+
+class CancelledOpen extends Error {}
+
+/** Load the recorder worklet module once per context (concurrent callers share one promise). */
+const modules = new WeakMap<BaseAudioContext, Promise<void>>();
+function loadRecorderModule(ctx: BaseAudioContext): Promise<void> {
+  let p = modules.get(ctx);
+  if (!p) {
+    p = ctx.audioWorklet.addModule(workletUrl);
+    p.catch(() => modules.delete(ctx));
+    modules.set(ctx, p);
+  }
+  return p;
+}
 
 class Recorder {
   private stream: MediaStream | null = null;
@@ -42,6 +60,14 @@ class Recorder {
   private listeners = new Set<() => void>();
   private levelBuf: Float32Array = new Float32Array(1024);
   private starting = false;
+  private opening: Promise<boolean> | null = null;
+  /** Bumped by closeInput() so an in-flight open knows it was cancelled. */
+  private gen = 0;
+  private retains = 0;
+  private idleTimer = 0;
+
+  /** Resolves when the current take (if any) has been committed or discarded. */
+  finishing: Promise<void> = Promise.resolve();
 
   status: RecorderStatus = {
     inputOpen: false,
@@ -53,7 +79,11 @@ class Recorder {
   constructor() {
     useStudio.subscribe((s, prev) => {
       // Recording ended (by Stop button, Space, or anyone calling engine.stop()).
-      if (prev.transport.isRecording && !s.transport.isRecording && this.take) void this.finishTake();
+      if (prev.transport.isRecording && !s.transport.isRecording && this.take) {
+        this.finishing = this.finishTake()
+          .catch((err) => console.warn('[recorder] take failed', err))
+          .finally(() => this.releaseIfIdle());
+      }
       // Keep monitoring routed to the armed track (graph may be rebuilt on track changes).
       if (
         this.status.monitor &&
@@ -62,6 +92,7 @@ class Recorder {
         void this.routeMonitor();
       }
     });
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisibility);
   }
 
   subscribe(fn: () => void): () => void {
@@ -80,13 +111,38 @@ class Recorder {
     return all.filter((d) => d.kind === 'audioinput');
   }
 
-  /** Open (or re-open) the microphone. Safe to call repeatedly. */
+  /** Open (or re-open) the microphone. Safe to call repeatedly and concurrently. */
   async openInput(deviceId = this.status.deviceId): Promise<boolean> {
-    if (this.stream && deviceId === this.status.deviceId) return true;
+    if (this.stream && deviceId === this.status.deviceId) {
+      this.armIdle();
+      return true;
+    }
+    // One open at a time: wait for an in-flight open, then re-check.
+    while (this.opening) {
+      await this.opening.catch(() => false);
+      if (this.stream && deviceId === this.status.deviceId) return true;
+    }
+    if (this.stream && this.isRecording()) {
+      // Swapping the device would orphan the capture node mid-take.
+      this.setStatus({ error: 'Stop recording to change the input' });
+      return false;
+    }
+    const p = this.doOpen(deviceId);
+    this.opening = p;
+    try {
+      return await p;
+    } finally {
+      if (this.opening === p) this.opening = null;
+    }
+  }
+
+  private async doOpen(deviceId: string): Promise<boolean> {
     const ctx = engine.getContext();
+    const gen = ++this.gen;
+    let acquired: MediaStream | null = null;
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microphone not supported in this browser');
-      const stream = await navigator.mediaDevices.getUserMedia({
+      acquired = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: false,
           noiseSuppression: false,
@@ -94,16 +150,16 @@ class Recorder {
           ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
         },
       });
-      this.closeInput(false);
-      if (!loadedCtx.has(ctx)) {
-        await ctx.audioWorklet.addModule(workletUrl);
-        loadedCtx.add(ctx);
-      }
-      this.stream = stream;
-      this.source = ctx.createMediaStreamSource(stream);
-      this.analyser = ctx.createAnalyser();
-      this.analyser.fftSize = 1024;
-      this.node = new AudioWorkletNode(ctx, 'aquila-recorder', {
+      await loadRecorderModule(ctx);
+      // closeInput() was called while we were waiting: don't resurrect the mic.
+      if (gen !== this.gen) throw new CancelledOpen();
+      const stream: MediaStream = acquired;
+
+      // Build the new graph in locals first; only commit once everything succeeded.
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      const node = new AudioWorkletNode(ctx, 'aquila-recorder', {
         numberOfInputs: 1,
         numberOfOutputs: 1,
         outputChannelCount: [1],
@@ -111,21 +167,33 @@ class Recorder {
         channelCountMode: 'explicit',
         channelInterpretation: 'speakers',
       });
-      this.node.port.onmessage = (e: MessageEvent<WorkletMsg>) => this.onWorklet(e.data);
       // Keep the worklet pulled by the graph, silently.
-      this.sink = ctx.createGain();
-      this.sink.gain.value = 0;
-      this.source.connect(this.analyser);
-      this.source.connect(this.node).connect(this.sink).connect(ctx.destination);
+      const sink = ctx.createGain();
+      sink.gain.value = 0;
+
+      this.closeInput(false);
+      this.gen = gen; // closeInput bumps the generation; this open is still the current one
+      node.port.onmessage = (e: MessageEvent<WorkletMsg>) => this.onWorklet(node, e.data);
+      source.connect(analyser);
+      source.connect(node).connect(sink).connect(ctx.destination);
+      this.stream = stream;
+      this.source = source;
+      this.analyser = analyser;
+      this.node = node;
+      this.sink = sink;
+      acquired = null; // owned by this.stream now
       storeDevice(deviceId);
       this.setStatus({ inputOpen: true, deviceId: deviceId || '', error: null });
+      this.armIdle();
       if (this.status.monitor) await this.routeMonitor();
       return true;
     } catch (err) {
+      acquired?.getTracks().forEach((t) => t.stop());
+      if (err instanceof CancelledOpen) return false;
       // Stored device may be gone: fall back to the default input once.
       if (deviceId && err instanceof DOMException && err.name === 'OverconstrainedError') {
         this.setStatus({ deviceId: '' });
-        return this.openInput('');
+        return this.doOpen('');
       }
       this.setStatus({ error: err instanceof Error ? err.message : String(err) });
       return false;
@@ -133,10 +201,13 @@ class Recorder {
   }
 
   closeInput(notify = true): void {
+    this.gen++;
+    window.clearTimeout(this.idleTimer);
     this.disconnectMonitor();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.source?.disconnect();
     this.node?.disconnect();
+    if (this.node && this.node !== this.take?.node) this.node.port.close();
     this.sink?.disconnect();
     this.analyser?.disconnect();
     this.stream = null;
@@ -146,6 +217,52 @@ class Recorder {
     this.analyser = null;
     if (notify) this.setStatus({ inputOpen: false });
   }
+
+  // ---------- mic release policy ----------
+
+  /** True while something needs the mic: a take, monitoring, or a retained screen. */
+  private inUse(): boolean {
+    return this.isRecording() || this.status.monitor || studio().transport.isRecording;
+  }
+
+  /** Release the mic unless recording, monitoring, or (optionally) retained by a UI screen. */
+  releaseIfIdle(ignoreRetain = false): void {
+    if (!this.stream && !this.opening) return;
+    if (this.inUse()) return;
+    if (!ignoreRetain && this.retains > 0) return;
+    this.closeInput();
+  }
+
+  /**
+   * Keep the mic open while a screen that shows the input (meter, device list) is up.
+   * Returns a release function; the mic closes when the last holder releases and nothing else needs it.
+   */
+  retain(): () => void {
+    this.retains++;
+    window.clearTimeout(this.idleTimer);
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      this.retains = Math.max(0, this.retains - 1);
+      this.releaseIfIdle();
+    };
+  }
+
+  /** Opened without a holder (e.g. Studio meter click): close again after a while if unused. */
+  private armIdle() {
+    window.clearTimeout(this.idleTimer);
+    if (this.retains > 0) return;
+    this.idleTimer = window.setTimeout(() => {
+      if (this.inUse() || this.retains > 0) this.armIdle();
+      else this.releaseIfIdle();
+    }, IDLE_CLOSE_MS);
+  }
+
+  private onVisibility = () => {
+    if (document.visibilityState === 'hidden') this.releaseIfIdle(true);
+    else if (this.retains > 0 && !this.stream) void this.openInput();
+  };
 
   /** Peak level 0..1 of the mic input (0 if closed). */
   getLevel(): number {
@@ -165,10 +282,14 @@ class Recorder {
   async setMonitor(on: boolean): Promise<void> {
     this.setStatus({ monitor: on });
     if (on) {
-      if (!(await this.openInput())) return;
+      if (!(await this.openInput())) {
+        this.setStatus({ monitor: false });
+        return;
+      }
       await this.routeMonitor();
     } else {
       this.disconnectMonitor();
+      this.releaseIfIdle();
     }
   }
 
@@ -209,6 +330,8 @@ class Recorder {
     try {
       const ctx = engine.getContext();
       if (!(await this.openInput())) return;
+      const node = this.node;
+      if (!node) throw new Error('Microphone input is not available');
       const s = studio();
       if (s.transport.isPlaying) engine.stop();
       let trackId = s.transport.armedTrackId;
@@ -220,8 +343,15 @@ class Recorder {
       const leadIn = Math.max(0, countInBars) * 4 * (60 / bpm);
 
       // Start capturing now (covers count-in); samples before the aligned start are dropped.
-      this.take = { trackId, position: 0, startFrame: Number.POSITIVE_INFINITY, chunks: [] };
-      this.node?.port.postMessage({ cmd: 'start' });
+      this.take = {
+        trackId,
+        projectId: studio().project.id,
+        node,
+        position: 0,
+        startFrame: Number.POSITIVE_INFINITY,
+        chunks: [],
+      };
+      node.port.postMessage({ cmd: 'start' });
       studio().setTransport({ isRecording: true });
 
       metronome.holdForCountIn();
@@ -242,6 +372,7 @@ class Recorder {
       this.take.position = position;
       this.take.startFrame = Math.round((ctxTime + comp) * ctx.sampleRate);
     } catch (err) {
+      this.take?.node.port.postMessage({ cmd: 'stop' });
       this.take = null;
       metronome.release();
       engine.stop();
@@ -256,27 +387,31 @@ class Recorder {
     engine.stop();
   }
 
-  private onWorklet(msg: WorkletMsg) {
+  private onWorklet(from: AudioWorkletNode, msg: WorkletMsg) {
     if (msg.type === 'stopped') {
       this.stoppedResolve?.();
       this.stoppedResolve = null;
       return;
     }
-    this.take?.chunks.push({ frame: msg.frame, data: msg.data });
+    // Ignore data from a node that isn't capturing the current take.
+    if (this.take && this.take.node === from) this.take.chunks.push({ frame: msg.frame, data: msg.data });
   }
 
   private async finishTake() {
     const take = this.take;
-    const node = this.node;
     if (!take) return;
-    if (node) {
-      await new Promise<void>((resolve) => {
-        this.stoppedResolve = resolve;
-        node.port.postMessage({ cmd: 'stop' });
-        window.setTimeout(resolve, 500); // safety
-      });
-    }
+    const node = take.node;
+    await new Promise<void>((resolve) => {
+      this.stoppedResolve = resolve;
+      node.port.postMessage({ cmd: 'stop' });
+      window.setTimeout(resolve, 500); // safety
+    });
     this.take = null;
+    if (node !== this.node) node.port.close(); // input was closed/reopened during the take
+    if (studio().project.id !== take.projectId) {
+      console.warn('[recorder] project changed during the take; discarding it');
+      return;
+    }
     if (!Number.isFinite(take.startFrame) || take.chunks.length === 0) return;
 
     const ctx = engine.getContext();

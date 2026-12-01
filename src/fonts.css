@@ -1,0 +1,35 @@
+/* Self-hosted theme fonts (latin subset, SIL OFL 1.1 — see assets/fonts/OFL.txt).
+   Imported from src so Vite fingerprints the files and rewrites URLs for BASE_PATH;
+   no request goes to Google Fonts. */
+@font-face {
+  font-family: 'Rubik Mono One';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/rubik-mono-one-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('./assets/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2-variations'),
+    url('./assets/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Space Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/space-mono-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Space Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/space-mono-latin-700-normal.woff2') format('woff2');
+}

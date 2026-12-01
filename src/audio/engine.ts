@@ -131,6 +131,10 @@ export function projectLength(p: Project): number {
 /** Offline mixdown. Used by WAV export. */
 export async function renderMix(project: Project, from = 0, to = projectLength(project), sampleRate = 44100): Promise<AudioBuffer> {
   const tail = 2; // reverb/delay tail
+  // Bound the render (2 h of stereo float ≈ 2.5 GB) so bad data can't hang or crash the tab.
+  const MAX_RENDER_SEC = 2 * 3600;
+  if (!Number.isFinite(to - from) || to - from <= 0) throw new Error('Nothing to export.');
+  if (to - from > MAX_RENDER_SEC) throw new Error('Project is too long to export (max 2 hours).');
   const length = Math.ceil((to - from + tail) * sampleRate);
   const ctx = new OfflineAudioContext(2, length, sampleRate);
   const graph = await buildMixGraph(ctx, project);
@@ -250,9 +254,10 @@ class Engine {
     const s = studio();
     let pos = from ?? s.transport.position;
     const { loop } = s.project;
-    if (loop.enabled && (pos < loop.start || pos >= loop.end)) pos = loop.start;
+    const loopOn = loop.enabled && loop.end - loop.start >= 0.05;
+    if (loopOn && (pos < loop.start || pos >= loop.end)) pos = loop.start;
     const when = ctx.currentTime + 0.05 + (opts.leadIn ?? 0);
-    const end = loop.enabled && !s.transport.isRecording ? loop.end : Infinity;
+    const end = loopOn && !s.transport.isRecording ? loop.end : Infinity;
     this.sources = scheduleClips(graph, s.project, pos, when, end);
     this.startCtxTime = when;
     this.startPos = pos;
@@ -308,7 +313,7 @@ class Engine {
       if (!s.transport.isPlaying) return;
       const pos = this.getPosition();
       const { loop } = s.project;
-      if (loop.enabled && !s.transport.isRecording && pos >= loop.end) {
+      if (loop.enabled && loop.end - loop.start >= 0.05 && !s.transport.isRecording && pos >= loop.end) {
         void this.play(loop.start);
         return;
       }

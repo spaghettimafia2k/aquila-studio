@@ -8,6 +8,7 @@ import type { Project } from '../types';
 import { clearBuffers, getEntry, registerBuffer } from '../audio/buffers';
 import { engine } from '../audio/engine';
 import { uid } from '../defaults';
+import { BACKUP_MAGIC, BACKUP_VERSION, MAX_BACKUP_BYTES, normalizeProject, validateBackupLayout, type BackupAudio } from './normalize';
 
 export interface ProjectSummary { id: string; name: string; updatedAt: number }
 
@@ -129,8 +130,11 @@ async function decodeStored(rec: StoredAudio): Promise<{ buffer: AudioBuffer; so
  */
 export async function loadProject(id: string, opts: { replaceRegistry?: boolean } = {}): Promise<Project | null> {
   const d = await db();
-  const p = await d.get('projects', id);
-  if (!p) return null;
+  const raw = await d.get('projects', id);
+  if (!raw) return null;
+  // Stored data is untrusted (shared origin, older versions): rebuild it defensively.
+  const p = normalizeProject(raw);
+  p.id = id;
   const decoded: [string, { buffer: AudioBuffer; source?: Blob }][] = [];
   for (const audioId of referencedIds(p)) {
     const rec = await d.get('audio', audioId);
@@ -153,7 +157,11 @@ export async function listProjects(): Promise<ProjectSummary[]> {
   const d = await db();
   const all = await d.getAll('projects');
   return all
-    .map((p) => ({ id: p.id, name: p.name, updatedAt: p.updatedAt }))
+    .filter((p) => typeof p?.id === 'string')
+    .map((p) => {
+      const n = normalizeProject(p);
+      return { id: p.id, name: n.name, updatedAt: n.updatedAt };
+    })
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
@@ -188,15 +196,7 @@ export async function requestPersistence(): Promise<void> {
 }
 
 // ---------- backup (.aquila) ----------
-// Layout: "AQLA" | u32 version | u32 headerLen | header JSON (UTF-8) | binary segments.
-// Segment offsets in the header are relative to the start of the binary section.
-
-const MAGIC = 'AQLA';
-const BACKUP_VERSION = 1;
-
-type BackupAudio =
-  | { id: string; kind: 'file'; mime: string; offset: number; byteLength: number }
-  | { id: string; kind: 'pcm'; sampleRate: number; channels: number; length: number; offset: number; byteLength: number };
+// Layout constants and import validation live in normalize.ts (validateBackupLayout).
 
 interface BackupHeader { app: 'aquila-studio'; project: Project; audio: BackupAudio[] }
 
@@ -224,52 +224,53 @@ export async function exportBackup(p: Project): Promise<Blob> {
   const header: BackupHeader = { app: 'aquila-studio', project: p, audio };
   const json = new TextEncoder().encode(JSON.stringify(header));
   const pre = new DataView(new ArrayBuffer(12));
-  for (let i = 0; i < 4; i++) pre.setUint8(i, MAGIC.charCodeAt(i));
+  for (let i = 0; i < 4; i++) pre.setUint8(i, BACKUP_MAGIC.charCodeAt(i));
   pre.setUint32(4, BACKUP_VERSION, true);
   pre.setUint32(8, json.byteLength, true);
   return new Blob([pre.buffer, json, ...parts], { type: 'application/octet-stream' });
 }
 
-/** Import a .aquila backup into storage. Returns the stored project id (new id if it clashes). */
+/**
+ * Import a .aquila backup into storage. Returns the new project id.
+ * The project always gets a fresh id and every audio id is remapped, so an import can never overwrite existing data.
+ */
 export async function importBackup(file: Blob): Promise<string> {
+  if (file.size > MAX_BACKUP_BYTES) throw new Error('This backup is too large to import (over 1 GB).');
   const buf = await file.arrayBuffer();
-  if (buf.byteLength < 12) throw new Error('Not an Aquila backup file.');
-  const view = new DataView(buf);
-  const magic = String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
-  if (magic !== MAGIC) throw new Error('Not an Aquila backup file.');
-  const version = view.getUint32(4, true);
-  if (version > BACKUP_VERSION) throw new Error('This backup was made by a newer version of Aquila Studio.');
-  const headerLen = view.getUint32(8, true);
-  let header: BackupHeader;
-  try {
-    header = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 12, headerLen))) as BackupHeader;
-  } catch {
-    throw new Error('Backup file is corrupted (bad header).');
-  }
-  if (header.app !== 'aquila-studio' || !header.project || !Array.isArray(header.project.clips)) {
-    throw new Error('Backup file is corrupted (missing project).');
-  }
-  const base = 12 + headerLen;
-  const d = await db();
-  const project: Project = { ...header.project };
-  if (await d.get('projects', project.id)) {
-    project.id = uid();
-    project.name = `${project.name} (imported)`;
-  }
+  // Throws on bad magic/version/header, duplicate ids, out-of-bounds or overlapping audio segments.
+  const { base, project: rawProject, audio: entries } = validateBackupLayout(buf);
+
+  const project = normalizeProject(rawProject);
+  project.id = uid();
   project.updatedAt = Date.now();
-  const records: StoredAudio[] = header.audio.map((a) => {
+
+  // Remap audio ids so imported audio can't overwrite another project's audio.
+  const idMap = new Map<string, string>();
+  for (const a of entries) if (!idMap.has(a.id)) idMap.set(a.id, uid());
+  project.clips = project.clips
+    .filter((c) => idMap.has(c.audioId))
+    .map((c) => ({ ...c, audioId: idMap.get(c.audioId)! }));
+  const used = new Set(project.clips.map((c) => c.audioId));
+
+  const d = await db();
+  const records: StoredAudio[] = [];
+  const done = new Set<string>();
+  for (const a of entries) {
+    const newId = idMap.get(a.id)!;
+    if (!used.has(newId) || done.has(newId)) continue;
+    done.add(newId);
     const start = base + a.offset;
-    if (start + a.byteLength > buf.byteLength) throw new Error('Backup file is truncated.');
     if (a.kind === 'file') {
-      return { id: a.id, projectId: project.id, kind: 'file', blob: new Blob([buf.slice(start, start + a.byteLength)], { type: a.mime }), mime: a.mime };
+      records.push({ id: newId, projectId: project.id, kind: 'file', blob: new Blob([buf.slice(start, start + a.byteLength)], { type: a.mime }), mime: a.mime });
+      continue;
     }
     const channels: Float32Array[] = [];
     for (let c = 0; c < a.channels; c++) {
       const s = start + c * a.length * 4;
       channels.push(new Float32Array(buf.slice(s, s + a.length * 4)));
     }
-    return { id: a.id, projectId: project.id, kind: 'pcm', sampleRate: a.sampleRate, channels };
-  });
+    records.push({ id: newId, projectId: project.id, kind: 'pcm', sampleRate: a.sampleRate, channels });
+  }
   try {
     const tx = d.transaction(['projects', 'audio'], 'readwrite');
     await Promise.all([...records.map((r) => tx.objectStore('audio').put(r)), tx.objectStore('projects').put(project), tx.done]);
@@ -278,4 +279,3 @@ export async function importBackup(file: Blob): Promise<string> {
   }
   return project.id;
 }
-
